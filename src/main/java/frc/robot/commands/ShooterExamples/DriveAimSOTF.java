@@ -3,6 +3,7 @@ package frc.robot.commands.ShooterExamples;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
@@ -35,6 +36,16 @@ public class DriveAimSOTF extends Command {
   // Remember max MAGNITUDE is 4.8m/s
   private static final LoggedTunableNumber speedLimit =
       new LoggedTunableNumber("Tuning/DriveAim/MaxSpeed", 4.5);
+
+  // This limits the Velocity of the Driver (X & Y)
+  // to ensure the robot can achieve the correct Rotation for the shot
+  private static final InterpolatingDoubleTreeMap maxTranslationSpeedMap =
+      new InterpolatingDoubleTreeMap();
+
+  static {
+    // Key: Meters, Value: m/s
+    maxTranslationSpeedMap.put(null, null);
+  }
 
   public DriveAimSOTF(
       Drive drive,
@@ -82,14 +93,30 @@ public class DriveAimSOTF extends Command {
         turnController.calculate(
             robotPose.getRotation().getRadians(), solution.robotHeading().getRadians());
 
+    // Read the driver's inputs
+    double driverX = xInput.getAsDouble() * speedLimit.get();
+    double driverY = yInput.getAsDouble() * speedLimit.get();
+
+    // Get the distance between the HUB and robot
+    double currentDistance = targetSupplier.get().getDistance(robotPose.getTranslation());
+
+    // Get the speed limit
+    double maxAllowedSpeed = maxTranslationSpeedMap.get(currentDistance);
+
+    // Get where the driver wants to go
+    double requestedSpeed = Math.hypot(driverX, driverY);
+
+    // Scale it down so the robot can turn
+    if (requestedSpeed > maxAllowedSpeed) {
+      driverX = (driverX / requestedSpeed) * maxAllowedSpeed;
+      driverY = (driverY / requestedSpeed) * maxAllowedSpeed;
+    }
+
     // 4. Drive
     // Pass Driver X/Y, but override Rotation with SOTF result
     drive.runVelocity(
         ChassisSpeeds.fromFieldRelativeSpeeds(
-            xInput.getAsDouble() * speedLimit.get(),
-            yInput.getAsDouble() * speedLimit.get(),
-            rotationOutput,
-            drive.getRotation()));
+            driverX, driverY, rotationOutput, drive.getRotation()));
     // 5. Set Shooter Speed
     shooter.setTargetSpeed(solution.flywheelRPM());
 
