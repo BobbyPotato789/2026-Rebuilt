@@ -219,10 +219,18 @@ public class RobotContainer {
 
     // --INTAKE--
     // Hold L1 to intake and when you release it automatically Stows
-    controller
-        .L1()
-        .onTrue(Commands.runOnce(() -> intake.setState(IntakeState.INTAKE)))
-        .onFalse(Commands.runOnce(() -> intake.setState(IntakeState.STOW)));
+    // controller
+    //     .L1()
+    //     .onTrue(Commands.runOnce(() -> intake.setState(IntakeState.INTAKE)))
+    //     .onFalse(Commands.runOnce(() -> intake.setState(IntakeState.STOW)));
+    // This allows you to Press L1 to toggle between Intake and Stow
+    controller.L1().onTrue(Commands.runOnce(() -> {
+        if (intake.getState() == IntakeState.INTAKE) {
+            intake.setState(IntakeState.STOW);
+        } else {
+            intake.setState(IntakeState.INTAKE);
+        }
+    }));
 
     // -- DEFAULT Scoring Buttons --
 
